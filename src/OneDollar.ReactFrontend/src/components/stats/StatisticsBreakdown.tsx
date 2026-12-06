@@ -7,7 +7,6 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   StatisticsBreakdownRow,
   StatisticsDirection,
@@ -44,28 +43,46 @@ export default function StatisticsBreakdown({
       </CardHeader>
 
       <CardContent className="min-w-0 space-y-5 px-4 sm:px-5">
-        <Tabs
-          value={direction}
-          onValueChange={(value) => onDirectionChange(value as StatisticsDirection)}
-        >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="outflow">Outflows</TabsTrigger>
-            <TabsTrigger value="income">Income</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="space-y-2">
+          <Label>Direction</Label>
+          <div
+            className="grid w-full grid-cols-2 gap-1 rounded-lg bg-muted p-[3px]"
+            role="group"
+            aria-label="Breakdown direction"
+          >
+            {(["outflow", "income"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="inline-flex h-8 items-center justify-center rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-all aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
+                aria-pressed={direction === option}
+                onClick={() => onDirectionChange(option)}
+              >
+                {option === "outflow" ? "Outflows" : "Income"}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="min-w-0 space-y-2">
           <Label>Group by</Label>
-          <Tabs
-            value={grouping}
-            onValueChange={(value) => onGroupingChange(value as StatisticsGrouping)}
+          <div
+            className="grid w-full grid-cols-3 gap-1 rounded-lg bg-muted p-[3px]"
+            role="group"
+            aria-label="Breakdown grouping"
           >
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="category">Category</TabsTrigger>
-              <TabsTrigger value="tag">Tag</TabsTrigger>
-              <TabsTrigger value="account">Account</TabsTrigger>
-            </TabsList>
-          </Tabs>
+            {(["category", "tag", "account"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="inline-flex h-8 items-center justify-center rounded-md px-2 py-1 text-sm font-medium text-muted-foreground transition-all aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
+                aria-pressed={grouping === option}
+                onClick={() => onGroupingChange(option)}
+              >
+                {option[0].toUpperCase() + option.slice(1)}
+              </button>
+            ))}
+          </div>
         </div>
 
         {visibleRows.length === 0 ? (

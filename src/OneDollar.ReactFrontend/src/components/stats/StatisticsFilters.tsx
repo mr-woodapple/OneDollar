@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { format, subDays } from "date-fns";
 import { CalendarRange, SlidersHorizontal } from "lucide-react";
 import type { DateRange } from "react-day-picker";
@@ -13,11 +13,6 @@ import {
   DrawerHeading,
 } from "@/components/shared/GenericDrawer";
 import { Label } from "@/components/ui/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -189,6 +184,8 @@ interface DateRangeSectionProps {
 }
 
 function DateRangeSection({ filters, onChange }: DateRangeSectionProps) {
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const calendarId = useId();
   const selectedRange: DateRange | undefined = filters.customFrom
     ? {
         from: fromDateKey(filters.customFrom),
@@ -227,38 +224,42 @@ function DateRangeSection({ filters, onChange }: DateRangeSectionProps) {
       </Select>
 
       {filters.range === "custom" && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full min-w-0 justify-start text-left font-normal"
-            >
-              <CalendarRange />
-              <span className="truncate">
-                {formatCustomRange(filters.customFrom, filters.customTo)}
-              </span>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-auto max-w-[calc(100vw-2rem)] overflow-hidden p-0"
+        <div className="min-w-0 space-y-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full min-w-0 justify-start text-left font-normal"
+            aria-expanded={isCalendarOpen}
+            aria-controls={calendarId}
+            onClick={() => setIsCalendarOpen((open) => !open)}
           >
-            <Calendar
-              mode="range"
-              defaultMonth={selectedRange?.from}
-              selected={selectedRange}
-              onSelect={(range) => {
-                onChange({
-                  ...filters,
-                  customFrom: range?.from ? toDateKey(range.from) : undefined,
-                  customTo: range?.to ? toDateKey(range.to) : undefined,
-                });
-              }}
-              numberOfMonths={1}
-            />
-          </PopoverContent>
-        </Popover>
+            <CalendarRange />
+            <span className="truncate">
+              {formatCustomRange(filters.customFrom, filters.customTo)}
+            </span>
+          </Button>
+          {isCalendarOpen && (
+            <div
+              id={calendarId}
+              className="w-full min-w-0 overflow-hidden rounded-md border bg-background"
+            >
+              <Calendar
+                mode="range"
+                defaultMonth={selectedRange?.from}
+                selected={selectedRange}
+                onSelect={(range) => {
+                  onChange({
+                    ...filters,
+                    customFrom: range?.from ? toDateKey(range.from) : undefined,
+                    customTo: range?.to ? toDateKey(range.to) : undefined,
+                  });
+                }}
+                numberOfMonths={1}
+                className="mx-auto"
+              />
+            </div>
+          )}
+        </div>
       )}
     </fieldset>
   );
