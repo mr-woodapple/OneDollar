@@ -6,6 +6,10 @@ Yet another personal finance tracker web app, focusing on simplicity and speed.
 
 Currently, only "LunchFlow" is supported as an external provider to sync accounts/balance/transactions from your bank account.
 
+## Releasing
+
+See the [release process guide](docs/Release.md) for manual version preparation and tag-triggered Docker publishing and GitHub Releases with generated notes.
+
 ## Self Hosting
 
 To get started with self hosting, simply create a new folder, and create two files. Name the first one `compose.yaml` and copy-paste this content:
