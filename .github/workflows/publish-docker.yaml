@@ -32,34 +32,57 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
 
-      # Assemble tags (for PRs it's :dev and :pr-<pull-request-number>)
       - name: Compose image tags
         id: tags
         shell: bash
+        env:
+          STAGE: ${{ inputs.stage }}
+          TAG_SUFFIX: ${{ inputs.tag_suffix }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          PR_NUMBER: ${{ github.event.number }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          FE_BASE="${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ env.FE_IMAGE_NAME }}"
-          BE_BASE="${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ env.BE_IMAGE_NAME }}"
+          FE_BASE="$REGISTRY/$REPOSITORY_OWNER/$FE_IMAGE_NAME"
+          BE_BASE="$REGISTRY/$REPOSITORY_OWNER/$BE_IMAGE_NAME"
 
-          case "${{ inputs.stage }}" in
+          case "$STAGE" in
             dev)
               FE_TAGS="$FE_BASE:dev"
               BE_TAGS="$BE_BASE:dev"
 
-              if [ -n "${{ inputs.tag_suffix }}" ]; then
-                FE_TAGS="$FE_TAGS,$FE_BASE:${{ inputs.tag_suffix }}"
-                BE_TAGS="$BE_TAGS,$BE_BASE:${{ inputs.tag_suffix }}"
+              if [ -n "$TAG_SUFFIX" ]; then
+                FE_TAGS="$FE_TAGS,$FE_BASE:$TAG_SUFFIX"
+                BE_TAGS="$BE_TAGS,$BE_BASE:$TAG_SUFFIX"
               else
-                FE_TAGS="$FE_TAGS,$FE_BASE:pr-${{ github.event.number }}"
-                BE_TAGS="$BE_TAGS,$BE_BASE:pr-${{ github.event.number }}"
+                FE_TAGS="$FE_TAGS,$FE_BASE:pr-$PR_NUMBER"
+                BE_TAGS="$BE_TAGS,$BE_BASE:pr-$PR_NUMBER"
               fi
               ;;
             release)
-              FE_TAGS="$FE_BASE:release"
-              BE_TAGS="$BE_BASE:release"
+              if [[ "$EVENT_NAME" != push || "$REF_TYPE" != tag ]]; then
+                echo "::error::Shipping requires pushing a version tag."
+                exit 1
+              fi
+              if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ||
+                    ${#RELEASE_TAG} -gt 128 ]]; then
+                echo "::error::Release tag must be a Docker-compatible version such as v1.0.0 or v1.0.0-rc.1 (at most 128 characters; no build metadata)."
+                exit 1
+              fi
+
+              FE_TAGS="$FE_BASE:$RELEASE_TAG"
+              BE_TAGS="$BE_BASE:$RELEASE_TAG"
+              if [[ "$RELEASE_TAG" != *-* ]]; then
+                FE_TAGS="$FE_TAGS,$FE_BASE:release"
+                BE_TAGS="$BE_TAGS,$BE_BASE:release"
+              fi
               ;;
             *)
-              echo "Unsupported stage: ${{ inputs.stage }}"
+              echo "::error::Unsupported stage: $STAGE"
               exit 1
               ;;
           esac

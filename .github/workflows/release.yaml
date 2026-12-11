@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  packages: write
+  attestations: write
+  id-token: write
+
+jobs:
+  validate-release:
+    name: Validate Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Check release tag and package versions
+        id: version
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('node:fs');
+            if (context.eventName !== 'push' || !context.ref.startsWith('refs/tags/')) {
+              throw new Error('Shipping requires pushing a version tag.');
+            }
+
+            const tag = context.ref.slice('refs/tags/'.length);
+            const semver = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?$/;
+            if (tag.length > 128 || !semver.test(tag)) {
+              throw new Error('Use a semantic version tag such as v1.0.0 or v1.0.0-rc.1 (at most 128 characters; no build metadata).');
+            }
+
+            const directory = 'src/OneDollar.ReactFrontend';
+            const pkg = JSON.parse(fs.readFileSync(`${directory}/package.json`, 'utf8'));
+            const lock = JSON.parse(fs.readFileSync(`${directory}/package-lock.json`, 'utf8'));
+            if (tag !== `v${pkg.version}`) {
+              throw new Error(`Release tag ${tag} must match package.json version v${pkg.version}. Commit the version bump before releasing.`);
+            }
+            if (lock.version !== pkg.version || lock.packages?.['']?.version !== pkg.version) {
+              throw new Error('package-lock.json versions must match package.json. Run npm version <version> --no-git-tag-version before releasing.');
+            }
+
+            core.setOutput('prerelease', tag.includes('-'));
+
+  build-backend:
+    name: Build Backend
+    needs: validate-release
+    uses: ./.github/workflows/build-backend.yaml
+
+  build-frontend:
+    name: Build Frontend
+    needs: validate-release
+    uses: ./.github/workflows/build-frontend.yaml
+
+  publish-release-images:
+    name: Publish Docker Release Images
+    needs: [build-backend, build-frontend]
+    uses: ./.github/workflows/publish-docker.yaml
+    with:
+      stage: release
+    secrets: inherit
+
+  create-release:
+    name: Create GitHub Release
+    needs: [validate-release, publish-release-images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create release with generated notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          IS_PRERELEASE: ${{ needs.validate-release.outputs.prerelease }}
+        run: |
+          ARGS=("$TAG" --verify-tag --generate-notes --title "One Dollar $TAG")
+
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            ARGS+=(--prerelease)
+          fi
+
+          gh release create "${ARGS[@]}"
